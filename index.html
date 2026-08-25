@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سجل وتحليل الصفقات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800&family=Tajawal:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.1/chart.umd.min.js"
+  onerror="(function(){try{var x=new XMLHttpRequest();x.open('GET','https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js',false);x.send(null);if(x.status===200){var s=document.createElement('script');s.text=x.responseText;document.head.appendChild(s);}}catch(e){}})();"></script>
+<style>
+  :root{
+    --bg:#090b13;
+    --surface-solid:#131627;
+    --surface-2:#1a1e36;
+    --border:#262c48;
+    --text:#eef0f9;
+    --text-muted:#8790b8;
+    --text-faint:#565d82;
+    --win:#2fd991;
+    --win-dim:#1c3b30;
+    --loss:#f2536b;
+    --loss-dim:#3c1e26;
+    --neutral:#8790b8;
+    --gold:#f2c14e;
+    --blue:#4aa4f2;
+    --purple:#8b7bf2;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0; padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 500px at 12% -10%, #17203f 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #1e1230 0%, transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Tajawal',sans-serif;
+    min-height:100vh;
+  }
+  h1,h2,h3{font-family:'Cairo',sans-serif; margin:0;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+
+  /* ---------- top ad banner ---------- */
+  #topAdWrap{width:100%; display:none;}
+  #topAdWrap.show{display:flex; justify-content:center;}
+  .top-ad{
+    width:100%; max-width:1220px; margin:14px auto 0; border-radius:12px; overflow:hidden;
+    border:1px dashed var(--border); position:relative; background:var(--surface-solid);
+  }
+  .top-ad a{display:block; line-height:0;}
+  .top-ad img{width:100%; max-height:140px; object-fit:cover; display:block;}
+  .top-ad .html-slot{padding:14px; text-align:center;}
+  .ad-tag{position:absolute; top:6px; inset-inline-start:8px; font-size:10px; color:var(--text-faint);
+    background:rgba(0,0,0,.45); padding:1px 7px; border-radius:5px; font-family:'Cairo';}
+
+  /* ---------- page layout with side ad rails ---------- */
+  .page-shell{
+    display:grid; grid-template-columns:160px 1fr 160px; gap:16px;
+    max-width:1560px; margin:0 auto; padding:0 16px 60px; align-items:start;
+  }
+  .side-rail{position:sticky; top:16px; display:none; flex-direction:column; gap:12px;}
+  .side-rail.show{display:flex;}
+  .side-ad{
+    border:1px dashed var(--border); border-radius:12px; overflow:hidden; position:relative;
+    background:var(--surface-solid); min-height:280px;
+  }
+  .side-ad a{display:block; line-height:0;}
+  .side-ad img{width:100%; display:block;}
+  .side-ad .html-slot{padding:12px; font-size:12px; text-align:center; color:var(--text-muted);}
+
+  .wrap{max-width:1220px; margin:0 auto; padding:28px 4px 0;}
+
+  header{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    flex-wrap:wrap; gap:18px; margin-bottom:22px;
+  }
+  .title-block h1{font-size:25px; font-weight:800; letter-spacing:.3px;}
+  .title-block p{margin:6px 0 0; color:var(--text-muted); font-size:13.5px;}
+
+  .month-nav{
+    display:flex; align-items:center; gap:12px;
+    background:var(--surface-solid); border:1px solid var(--border);
+    padding:8px 10px; border-radius:999px;
+  }
+  .month-nav button{
+    width:32px; height:32px; border-radius:50%; border:none;
+    background:var(--surface-2); color:var(--text); cursor:pointer;
+    font-size:16px; display:flex; align-items:center; justify-content:center;
+    transition:.15s;
+  }
+  .month-nav button:hover{background:var(--blue); color:#0a0c16;}
+  .month-nav .label{font-family:'Cairo',sans-serif; font-weight:700; font-size:15px; min-width:120px; text-align:center;}
+
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:24px;}
+  .stat-card{background:var(--surface-solid); border:1px solid var(--border); border-radius:var(--radius); padding:16px 18px;}
+  .stat-card .num{font-family:'JetBrains Mono',monospace; font-size:23px; font-weight:700;}
+  .stat-card .lbl{color:var(--text-muted); font-size:12px; margin-top:4px;}
+  .stat-card:nth-child(1) .num{color:var(--blue);}
+  .stat-card:nth-child(2) .num{color:var(--gold);}
+  .stat-card:nth-child(4) .num{color:var(--purple);}
+  .pos{color:var(--win) !important;}
+  .neg{color:var(--loss) !important;}
+
+  .panel{
+    background:var(--surface-solid); border:1px solid var(--border); border-radius:var(--radius);
+    padding:18px; margin-bottom:22px;
+  }
+  .panel h2{font-size:16px; margin-bottom:14px;}
+  .panel h2 small{display:block; color:var(--text-muted); font-family:'Tajawal'; font-weight:400; font-size:12px; margin-top:3px;}
+  .notice{
+    background:var(--surface-2); border:1px solid var(--border); border-radius:10px;
+    padding:12px 14px; font-size:12.5px; color:var(--text-muted); margin-bottom:14px;
+  }
+
+  .pairs-row{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;}
+  .pairs-row input{
+    flex:1; min-width:180px; background:var(--surface-2); border:1px solid var(--border);
+    color:var(--text); padding:10px 14px; border-radius:10px; font-family:'JetBrains Mono'; font-size:13.5px;
+    text-transform:uppercase;
+  }
+  .pairs-row input:focus{outline:none; border-color:var(--blue);}
+  .pairs-row button, .primary-btn{
+    background:linear-gradient(135deg,var(--blue),var(--purple)); border:none; color:#0a0c16;
+    font-weight:700; padding:10px 18px; border-radius:10px; cursor:pointer; font-family:'Cairo'; font-size:13.5px;
+  }
+  .chip-list{display:flex; flex-wrap:wrap; gap:8px;}
+  .chip{
+    display:flex; align-items:center; gap:7px; background:var(--surface-2); border:1px solid var(--border);
+    padding:6px 10px 6px 6px; border-radius:999px; font-family:'JetBrains Mono'; font-size:12.5px;
+  }
+  .chip i{width:8px; height:8px; border-radius:50%; display:inline-block;}
+  .chip button{background:none; border:none; color:var(--text-faint); cursor:pointer; font-size:13px;}
+  .chip button:hover{color:var(--loss);}
+
+  .trade-form{display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;}
+  .field{display:flex; flex-direction:column; gap:6px;}
+  .field label{font-size:11.5px; color:var(--text-muted);}
+  .field select, .field input{
+    background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+    padding:10px 12px; border-radius:10px; font-family:'JetBrains Mono'; font-size:13px; min-width:130px;
+  }
+  .field select:focus, .field input:focus{outline:none; border-color:var(--blue);}
+  .trade-form .addTradeBtn{
+    background:linear-gradient(135deg,var(--win),#1fa872); border:none; color:#06140d;
+    font-weight:800; padding:11px 22px; border-radius:10px; cursor:pointer; font-family:'Cairo'; font-size:14px; height:41px;
+  }
+  .hint{color:var(--text-faint); font-size:12px; margin-top:8px;}
+
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  thead th{
+    text-align:right; padding:10px 12px; color:var(--text-muted); font-family:'Cairo'; font-weight:700; font-size:12.5px;
+    border-bottom:1px solid var(--border);
+  }
+  tbody td{padding:10px 12px; border-bottom:1px solid var(--border); font-family:'JetBrains Mono'; font-size:12.5px;}
+  tbody tr:hover{background:var(--surface-2);}
+  .pair-tag{font-family:'JetBrains Mono'; font-weight:700; letter-spacing:.3px;}
+  .badge{display:inline-block; padding:3px 10px; border-radius:999px; font-size:11.5px; font-family:'Cairo'; font-weight:700;}
+  .badge.win{background:var(--win-dim); color:var(--win);}
+  .badge.loss{background:var(--loss-dim); color:var(--loss);}
+  .badge.flat{background:#2a2f4a; color:var(--neutral);}
+  .del-row{background:none; border:none; color:var(--text-faint); cursor:pointer; font-size:14px;}
+  .del-row:hover{color:var(--loss);}
+  .empty-state{text-align:center; padding:34px 10px; color:var(--text-muted); font-size:13.5px;}
+
+  .charts-grid{display:grid; grid-template-columns:1.4fr 1fr; gap:16px; margin-bottom:16px;}
+  .chart-box{background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px; height:270px; position:relative;}
+  .chart-box h3{font-size:13px; margin-bottom:10px; color:var(--text-muted); font-weight:700;}
+  .chart-box canvas{max-height:210px;}
+  .charts-grid-3{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  .chart-empty{position:absolute; inset:40px 14px 14px; display:flex; align-items:center; justify-content:center;
+    color:var(--text-faint); font-size:12px; text-align:center;}
+
+  .breakdown-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  .mini-table th, .mini-table td{padding:8px 10px; font-size:12.5px;}
+
+  .compare-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:16px;}
+  .compare-card{background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px;}
+  .compare-card .c-lbl{font-size:12px; color:var(--text-muted); margin-bottom:8px;}
+  .compare-card .c-row{display:flex; justify-content:space-between; font-family:'JetBrains Mono'; font-size:13px; margin-top:4px;}
+  .compare-card .c-row span:first-child{color:var(--text-muted);}
+
+  /* ---------- admin gear + modal ---------- */
+  #adminGear{
+    position:fixed; bottom:18px; inset-inline-start:18px; width:38px; height:38px; border-radius:50%;
+    background:var(--surface-2); border:1px solid var(--border); color:var(--text-faint);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:16px; z-index:50;
+    opacity:.45; transition:.15s;
+  }
+  #adminGear:hover{opacity:1; color:var(--text);}
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(5,6,12,.72); display:none; align-items:center; justify-content:center; z-index:100; padding:20px;
+  }
+  .modal-overlay.show{display:flex;}
+  .modal-box{
+    background:var(--surface-solid); border:1px solid var(--border); border-radius:16px; padding:22px;
+    width:100%; max-width:520px; max-height:86vh; overflow-y:auto;
+  }
+  .modal-box h2{font-size:16px; margin-bottom:14px;}
+  .modal-box .close-x{float:inline-end; cursor:pointer; color:var(--text-faint); font-size:16px;}
+  .lock-form{display:flex; flex-direction:column; gap:10px;}
+  .lock-form input{
+    background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+    padding:11px 14px; border-radius:10px; font-family:'JetBrains Mono'; font-size:14px;
+  }
+  .lock-form input:focus{outline:none; border-color:var(--blue);}
+  .err-msg{color:var(--loss); font-size:12.5px; display:none;}
+
+  .ad-slot-editor{border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px;}
+  .ad-slot-editor h3{font-size:13.5px; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between;}
+  .ad-slot-editor .toggle{font-size:11.5px; display:flex; align-items:center; gap:6px; color:var(--text-muted); font-family:'Tajawal'; font-weight:400;}
+  .ad-slot-editor .af{display:flex; flex-direction:column; gap:8px; margin-top:8px;}
+  .ad-slot-editor label{font-size:11px; color:var(--text-muted);}
+  .ad-slot-editor input, .ad-slot-editor textarea, .ad-slot-editor select{
+    width:100%; background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+    padding:9px 11px; border-radius:8px; font-family:'Tajawal'; font-size:12.5px;
+  }
+  .ad-slot-editor textarea{min-height:60px; resize:vertical;}
+  .save-ads-btn{width:100%; margin-top:6px;}
+  .saved-flash{color:var(--win); font-size:12px; display:none; text-align:center; margin-top:8px;}
+
+  @media (max-width:1180px){
+    .page-shell{grid-template-columns:1fr;}
+    .side-rail{display:none !important;}
+  }
+  @media (max-width:900px){
+    .charts-grid, .charts-grid-3, .breakdown-grid, .compare-grid{grid-template-columns:1fr;}
+  }
+  @media (max-width:640px){
+    .stats{grid-template-columns:repeat(2,1fr);}
+    header{flex-direction:column; align-items:flex-start;}
+    table{font-size:11.5px;}
+  }
+</style>
+</head>
+<body>
+
+<div id="topAdWrap"><div class="top-ad" id="topAdBox"></div></div>
+
+<div class="page-shell">
+  <div class="side-rail" id="leftRail"><div class="side-ad" id="leftAdBox"></div></div>
+
+  <div class="wrap">
+    <header>
+      <div class="title-block">
+        <h1>سجل وتحليل الصفقات 📊</h1>
+        <p>تابع صفقاتك الشهرية، وحلّل أداءك حسب الزوج والوقت واليوم</p>
+      </div>
+      <div class="month-nav">
+        <button id="prevM">‹</button>
+        <div class="label" id="monthLabel">—</div>
+        <button id="nextM">›</button>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat-card"><div class="num" id="statCount">0</div><div class="lbl">عدد الصفقات</div></div>
+      <div class="stat-card"><div class="num" id="statWinRate">0%</div><div class="lbl">نسبة النجاح</div></div>
+      <div class="stat-card"><div class="num" id="statNet">$0</div><div class="lbl">صافي الربح / الخسارة</div></div>
+      <div class="stat-card"><div class="num" id="statBestPair">—</div><div class="lbl">أفضل زوج هذا الشهر</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>لوحة الإدارة — أزواج العملات<small>أضف الأزواج التي تتداول عليها لتظهر في قائمة إضافة الصفقة</small></h2>
+      <div class="pairs-row">
+        <input id="pairInput" type="text" placeholder="مثال: EURUSD" maxlength="12">
+        <button id="addPairBtn">＋ إضافة زوج</button>
+      </div>
+      <div class="chip-list" id="pairChips"></div>
+    </div>
+
+    <div class="panel">
+      <h2>إضافة صفقة جديدة</h2>
+      <div class="trade-form">
+        <div class="field">
+          <label>زوج العملة</label>
+          <select id="tradePair"></select>
+        </div>
+        <div class="field">
+          <label>تاريخ الدخول</label>
+          <input id="tradeDate" type="date">
+        </div>
+        <div class="field">
+          <label>الوقت (اختياري)</label>
+          <input id="tradeTime" type="time">
+        </div>
+        <div class="field">
+          <label>الربح / الخسارة ($)</label>
+          <input id="tradeAmount" type="number" step="0.01" placeholder="مثال: 45 أو -30">
+        </div>
+        <button class="addTradeBtn" id="addTradeBtn">＋ إضافة الصفقة</button>
+      </div>
+      <div class="hint">استخدم رقمًا موجبًا للصفقات الناجحة وسالبًا للخاسرة — تُصنَّف تلقائيًا باللون الأخضر أو الأحمر.</div>
+    </div>
+
+    <div class="panel">
+      <h2>جدول صفقات الشهر</h2>
+      <div style="overflow-x:auto;">
+        <table id="tradesTable">
+          <thead><tr><th>زوج العملة</th><th>التاريخ</th><th>اليوم</th><th>الوقت</th><th>النتيجة</th><th>الربح/الخسارة</th><th></th></tr></thead>
+          <tbody id="tradesBody"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="emptyTrades" style="display:none;">لا توجد صفقات مسجّلة لهذا الشهر بعد — أضف صفقتك الأولى من الأعلى ليبدأ التحليل بالعمل</div>
+    </div>
+
+    <div class="panel">
+      <h2>مقارنة الشهر الحالي بالشهر السابق</h2>
+      <div class="compare-grid" id="compareGrid"></div>
+    </div>
+
+    <div class="panel">
+      <h2>تحليل شامل لصفقات الشهر</h2>
+      <div class="charts-grid">
+        <div class="chart-box"><h3>منحنى الأداء التراكمي خلال الشهر</h3><canvas id="equityChart"></canvas></div>
+        <div class="chart-box"><h3>عدد الصفقات: ناجحة مقابل خاسرة</h3><canvas id="winLossChart"></canvas></div>
+      </div>
+      <div class="charts-grid-3">
+        <div class="chart-box"><h3>صافي الربح/الخسارة حسب زوج العملة</h3><canvas id="pairChart"></canvas></div>
+        <div class="chart-box"><h3>الأداء حسب يوم الأسبوع</h3><canvas id="weekdayChart"></canvas></div>
+      </div>
+      <div class="chart-box" id="hourBox" style="margin-top:16px;">
+        <h3>الأداء حسب ساعة الدخول</h3><canvas id="hourChart"></canvas>
+      </div>
+      <div class="chart-box" id="dailyCompareBox" style="margin-top:16px; height:300px;">
+        <h3>مقارنة الأزواج يومًا بيوم (تراكمي)</h3><canvas id="dailyCompareChart"></canvas>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>تحليل تفصيلي حسب الزوج والوقت</h2>
+      <div class="breakdown-grid">
+        <div>
+          <h3 style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">حسب زوج العملة</h3>
+          <table class="mini-table" id="pairBreakdownTable">
+            <thead><tr><th>الزوج</th><th>الصفقات</th><th>نسبة النجاح</th><th>الصافي</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div>
+          <h3 style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">حسب يوم الأسبوع</h3>
+          <table class="mini-table" id="weekdayBreakdownTable">
+            <thead><tr><th>اليوم</th><th>الصفقات</th><th>نسبة النجاح</th><th>الصافي</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="side-rail" id="rightRail"><div class="side-ad" id="rightAdBox"></div></div>
+</div>
+
+<div id="adminGear" title="لوحة التحكم">⚙</div>
+
+<div class="modal-overlay" id="lockOverlay">
+  <div class="modal-box">
+    <h2>دخول لوحة التحكم بالإعلانات</h2>
+    <div class="lock-form">
+      <input id="lockPass" type="password" placeholder="كلمة المرور">
+      <div class="err-msg" id="lockErr">كلمة المرور غير صحيحة</div>
+      <button class="primary-btn" id="lockSubmit">دخول</button>
+      <div style="font-size:11px; color:var(--text-faint);">كلمة المرور الافتراضية: admin — يمكنك تغييرها من داخل اللوحة</div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="adminOverlay">
+  <div class="modal-box">
+    <span class="close-x" id="closeAdmin">✕</span>
+    <h2>لوحة التحكم بالإعلانات</h2>
+
+    <div class="ad-slot-editor">
+      <h3>🔒 كلمة المرور<span></span></h3>
+      <div class="af">
+        <label>تغيير كلمة المرور</label>
+        <input id="newPass" type="text" placeholder="اتركها فارغة لعدم التغيير">
+      </div>
+    </div>
+
+    <div id="slotEditors"></div>
+
+    <button class="primary-btn save-ads-btn" id="saveAdsBtn">حفظ إعدادات الإعلانات</button>
+    <div class="saved-flash" id="savedFlash">تم الحفظ بنجاح ✓</div>
+  </div>
+</div>
+
+<script>
+const CHART_PALETTE = ['#4aa4f2','#8b7bf2','#33d0a3','#f2c14e','#f2687f','#5ee6d0','#c084f5','#f29e4c','#6ee7ff','#ff9ecb'];
+const WEEKDAYS_AR = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const STORE_KEY = 'trades-journal-state-v2';
+const CHART_OK = typeof Chart !== 'undefined';
+
+const now = new Date();
+let state = load();
+let charts = {};
+let unlocked = false;
+
+function defaultAdSlot(){ return { enabled:false, type:'html', imgUrl:'', linkUrl:'', html:'اكتب هنا نص أو كود الإعلان' }; }
+
+function load(){
+  let s = null;
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw) s = JSON.parse(raw);
+  }catch(e){}
+  if(!s) s = { pairs: [], trades: [], month: now.getMonth()+1, year: now.getFullYear() };
+  if(!s.ads) s.ads = { password:'admin', top: defaultAdSlot(), left: defaultAdSlot(), right: defaultAdSlot() };
+  if(!s.ads.password) s.ads.password = 'admin';
+  ['top','left','right'].forEach(k => { if(!s.ads[k]) s.ads[k] = defaultAdSlot(); });
+  return s;
+}
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
+
+function pairColor(pair){
+  const idx = state.pairs.findIndex(p => p === pair);
+  return CHART_PALETTE[(idx < 0 ? 0 : idx) % CHART_PALETTE.length];
+}
+
+/* ---------------- pairs & trades ---------------- */
+function addPair(name){
+  name = name.trim().toUpperCase();
+  if(!name || state.pairs.includes(name)) return;
+  state.pairs.push(name);
+  save(); renderPairs(); renderPairSelect();
+}
+function removePair(name){
+  state.pairs = state.pairs.filter(p => p !== name);
+  save(); renderPairs(); renderPairSelect();
+}
+function addTrade(pair, date, time, amount){
+  if(!pair || !date || isNaN(amount)) return;
+  state.trades.push({ id: 't'+Date.now()+Math.floor(Math.random()*999), pair, date, time: time || '', amount });
+  save(); renderAll();
+}
+function removeTrade(id){
+  state.trades = state.trades.filter(t => t.id !== id);
+  save(); renderAll();
+}
+function changeMonth(delta){
+  let m = state.month + delta, y = state.year;
+  if(m < 1){ m = 12; y--; } else if(m > 12){ m = 1; y++; }
+  state.month = m; state.year = y;
+  save(); renderAll();
+}
+function tradesForMonth(month, year){
+  return state.trades.filter(t => {
+    const d = new Date(t.date+'T00:00:00');
+    return (d.getMonth()+1) === month && d.getFullYear() === year;
+  }).sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
+}
+function monthTrades(){ return tradesForMonth(state.month, state.year); }
+
+/* ---------------- render: header / pairs / form ---------------- */
+function renderHeader(){ document.getElementById('monthLabel').textContent = MONTHS_AR[state.month-1] + ' ' + state.year; }
+
+function renderPairs(){
+  const wrap = document.getElementById('pairChips');
+  if(state.pairs.length === 0){
+    wrap.innerHTML = '<div style="color:var(--text-faint); font-size:12.5px;">لم تُضَف أي أزواج بعد</div>';
+    return;
+  }
+  wrap.innerHTML = state.pairs.map(p => `
+    <div class="chip"><i style="background:${pairColor(p)}"></i>${p}<button data-pair="${p}">✕</button></div>`).join('');
+  wrap.querySelectorAll('button').forEach(b => b.onclick = () => removePair(b.dataset.pair));
+}
+
+function renderPairSelect(){
+  const sel = document.getElementById('tradePair');
+  if(state.pairs.length === 0){
+    sel.innerHTML = '<option value="">أضف زوجًا أولًا من لوحة الإدارة</option>';
+    sel.disabled = true;
+  } else {
+    sel.disabled = false;
+    sel.innerHTML = state.pairs.map(p => `<option value="${p}">${p}</option>`).join('');
+  }
+}
+
+/* ---------------- render: trades table & stats ---------------- */
+function renderTradesTable(){
+  const body = document.getElementById('tradesBody');
+  const empty = document.getElementById('emptyTrades');
+  const trades = monthTrades();
+  if(trades.length === 0){ body.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  body.innerHTML = trades.slice().reverse().map(t => {
+    const d = new Date(t.date+'T00:00:00');
+    const wd = WEEKDAYS_AR[d.getDay()];
+    const badge = t.amount > 0 ? '<span class="badge win">ناجحة ▲</span>'
+                : t.amount < 0 ? '<span class="badge loss">خاسرة ▼</span>'
+                : '<span class="badge flat">تعادل</span>';
+    const amtClass = t.amount > 0 ? 'pos' : (t.amount < 0 ? 'neg' : '');
+    const amtTxt = (t.amount > 0 ? '+' : '') + t.amount.toFixed(2) + '$';
+    return `<tr>
+      <td class="pair-tag" style="color:${pairColor(t.pair)}">${t.pair}</td>
+      <td>${t.date}</td><td>${wd}</td><td>${t.time || '—'}</td>
+      <td>${badge}</td><td class="${amtClass}">${amtTxt}</td>
+      <td><button class="del-row" data-id="${t.id}">✕</button></td>
+    </tr>`;
+  }).join('');
+  body.querySelectorAll('.del-row').forEach(b => b.onclick = () => removeTrade(b.dataset.id));
+}
+
+function summarize(trades){
+  const count = trades.length;
+  const wins = trades.filter(t => t.amount > 0).length;
+  const losses = trades.filter(t => t.amount < 0).length;
+  const net = trades.reduce((s,t) => s + t.amount, 0);
+  const winRate = (wins+losses) ? Math.round((wins/(wins+losses))*100) : 0;
+  return { count, wins, losses, net, winRate };
+}
+
+function renderStats(){
+  const trades = monthTrades();
+  const s = summarize(trades);
+  document.getElementById('statCount').textContent = s.count;
+  document.getElementById('statWinRate').textContent = s.winRate + '%';
+  const netEl = document.getElementById('statNet');
+  netEl.textContent = (s.net >= 0 ? '+' : '') + s.net.toFixed(2) + '$';
+  netEl.className = 'num ' + (s.net > 0 ? 'pos' : (s.net < 0 ? 'neg' : ''));
+
+  const byPair = {};
+  trades.forEach(t => { byPair[t.pair] = (byPair[t.pair]||0) + t.amount; });
+  let bestPair = '—', bestVal = -Infinity;
+  Object.entries(byPair).forEach(([p,v]) => { if(v > bestVal){ bestVal = v; bestPair = p; } });
+  document.getElementById('statBestPair').textContent = trades.length ? bestPair : '—';
+}
+
+/* ---------------- month-over-month comparison ---------------- */
+function renderCompare(){
+  let pm = state.month - 1, py = state.year;
+  if(pm < 1){ pm = 12; py--; }
+  const cur = summarize(monthTrades());
+  const prev = summarize(tradesForMonth(pm, py));
+  const grid = document.getElementById('compareGrid');
+  const rows = [
+    ['عدد الصفقات', cur.count, prev.count, false],
+    ['نسبة النجاح', cur.winRate+'%', prev.winRate+'%', false],
+    ['صافي الربح/الخسارة', (cur.net>=0?'+':'')+cur.net.toFixed(2)+'$', (prev.net>=0?'+':'')+prev.net.toFixed(2)+'$', true]
+  ];
+  grid.innerHTML = `
+    <div class="compare-card">
+      <div class="c-lbl">${MONTHS_AR[state.month-1]} ${state.year} (الشهر الحالي)</div>
+      ${rows.map(r=>`<div class="c-row"><span>${r[0]}</span><span class="${r[3] ? (cur.net>0?'pos':(cur.net<0?'neg':'')) : ''}">${r[1]}</span></div>`).join('')}
+    </div>
+    <div class="compare-card">
+      <div class="c-lbl">${MONTHS_AR[pm-1]} ${py} (الشهر السابق)</div>
+      ${rows.map(r=>`<div class="c-row"><span>${r[0]}</span><span class="${r[3] ? (prev.net>0?'pos':(prev.net<0?'neg':'')) : ''}">${r[2]}</span></div>`).join('')}
+    </div>
+    <div class="compare-card">
+      <div class="c-lbl">الفرق</div>
+      <div class="c-row"><span>عدد الصفقات</span><span class="${cur.count-prev.count>0?'pos':(cur.count-prev.count<0?'neg':'')}">${cur.count-prev.count>=0?'+':''}${cur.count-prev.count}</span></div>
+      <div class="c-row"><span>نسبة النجاح</span><span class="${cur.winRate-prev.winRate>0?'pos':(cur.winRate-prev.winRate<0?'neg':'')}">${cur.winRate-prev.winRate>=0?'+':''}${cur.winRate-prev.winRate}%</span></div>
+      <div class="c-row"><span>الصافي</span><span class="${cur.net-prev.net>0?'pos':(cur.net-prev.net<0?'neg':'')}">${cur.net-prev.net>=0?'+':''}${(cur.net-prev.net).toFixed(2)}$</span></div>
+    </div>`;
+}
+
+/* ---------------- charts ---------------- */
+function destroyChart(key){ if(charts[key]){ charts[key].destroy(); delete charts[key]; } }
+const chartFont = { family: 'Tajawal', size: 11 };
+const gridColor = 'rgba(255,255,255,.06)';
+
+function showEmptyNotice(canvasId, hasData){
+  const canvas = document.getElementById(canvasId);
+  const box = canvas.closest('.chart-box');
+  let notice = box.querySelector('.chart-empty');
+  if(!hasData){
+    canvas.style.display = 'none';
+    if(!notice){ notice = document.createElement('div'); notice.className = 'chart-empty'; box.appendChild(notice); }
+    notice.textContent = CHART_OK ? 'لا توجد بيانات كافية بعد لهذا الرسم — أضف صفقات لهذا الشهر' : 'تعذر تحميل مكتبة الرسوم البيانية (تحقق من الاتصال بالإنترنت)';
+  } else {
+    canvas.style.display = 'block';
+    if(notice) notice.remove();
+  }
+}
+
+function renderCharts(){
+  try{ renderChartsInner(); }
+  catch(err){ console.error('renderCharts failed:', err); }
+}
+function renderChartsInner(){
+  const trades = monthTrades();
+
+  if(!CHART_OK){
+    ['equityChart','winLossChart','pairChart','weekdayChart','hourChart','dailyCompareChart'].forEach(id => showEmptyNotice(id, false));
+    return;
+  }
+
+  // Equity curve
+  destroyChart('equity');
+  const sorted = trades.slice().sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
+  showEmptyNotice('equityChart', sorted.length > 0);
+  if(sorted.length){
+    let running = 0; const eqLabels = [], eqData = [];
+    sorted.forEach(t => { running += t.amount; eqLabels.push(t.date.slice(5)); eqData.push(+running.toFixed(2)); });
+    charts.equity = new Chart(document.getElementById('equityChart'), {
+      type: 'line',
+      data: { labels: eqLabels, datasets: [{ data: eqData,
+        borderColor: (running >= 0 ? '#2fd991' : '#f2536b'),
+        backgroundColor: (running >= 0 ? 'rgba(47,217,145,.12)' : 'rgba(242,83,107,.12)'),
+        fill: true, tension: .3, pointRadius: 2 }]},
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+        scales:{ x:{ticks:{color:'#8790b8', font:chartFont}, grid:{color:gridColor}},
+                 y:{ticks:{color:'#8790b8', font:chartFont}, grid:{color:gridColor}} } }
+    });
+  }
+
+  // win/loss doughnut
+  destroyChart('winLoss');
+  const wins = trades.filter(t=>t.amount>0).length, losses = trades.filter(t=>t.amount<0).length, flat = trades.filter(t=>t.amount===0).length;
+  showEmptyNotice('winLossChart', trades.length > 0);
+  if(trades.length){
+    charts.winLoss = new Chart(document.getElementById('winLossChart'), {
+      type: 'doughnut',
+      data: { labels:['ناجحة','خاسرة','تعادل'], datasets:[{ data:[wins,losses,flat], backgroundColor:['#2fd991','#f2536b','#565d82'], borderWidth:0 }] },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{color:'#8790b8', font:chartFont} } } }
+    });
+  }
+
+  // net P&L per pair
+  destroyChart('pair');
+  const byPair = {}; state.pairs.forEach(p => byPair[p] = 0);
+  trades.forEach(t => { byPair[t.pair] = (byPair[t.pair]||0) + t.amount; });
+  const pairLabels = Object.keys(byPair);
+  showEmptyNotice('pairChart', pairLabels.length > 0);
+  if(pairLabels.length){
+    const pairVals = pairLabels.map(p => +byPair[p].toFixed(2));
+    charts.pair = new Chart(document.getElementById('pairChart'), {
+      type: 'bar',
+      data: { labels: pairLabels, datasets:[{ data: pairVals, backgroundColor: pairVals.map(v => v >= 0 ? '#2fd991' : '#f2536b'), borderRadius: 6, maxBarThickness: 34 }] },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+        scales:{ x:{ticks:{color:'#8790b8', font:chartFont}, grid:{display:false}}, y:{ticks:{color:'#8790b8', font:chartFont}, grid:{color:gridColor}} } }
+    });
+  }
+
+  // by weekday
+  destroyChart('weekday');
+  const byWd = Array(7).fill(0);
+  trades.forEach(t => { byWd[new Date(t.date+'T00:00:00').getDay()] += t.amount; });
+  showEmptyNotice('weekdayChart', trades.length > 0);
+  if(trades.length){
+    charts.weekday = new Chart(document.getElementById('weekdayChart'), {
+      type: 'bar',
+      data: { labels: WEEKDAYS_AR, datasets:[{ data: byWd.map(v => +v.toFixed(2)), backgroundColor: byWd.map(v => v >= 0 ? '#4aa4f2' : '#f2536b'), borderRadius: 6, maxBarThickness: 28 }] },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+        scales:{ x:{ticks:{color:'#8790b8', font:chartFont}, grid:{display:false}}, y:{ticks:{color:'#8790b8', font:chartFont}, grid:{color:gridColor}} } }
+    });
+  }
+
+  // by hour
+  destroyChart('hour');
+  const withTime = trades.filter(t => t.time);
+  const hourBox = document.getElementById('hourBox');
+  if(withTime.length === 0){
+    hourBox.style.display = 'none';
+  } else {
+    hourBox.style.display = 'block';
+    showEmptyNotice('hourChart', true);
+    const byHour = Array(24).fill(0);
+    withTime.forEach(t => { byHour[parseInt(t.time.split(':')[0],10)] += t.amount; });
+    charts.hour = new Chart(document.getElementById('hourChart'), {
+      type: 'bar',
+      data: { labels: Array.from({length:24},(_,i)=>i+':00'), datasets:[{ data: byHour.map(v => +v.toFixed(2)), backgroundColor: byHour.map(v => v >= 0 ? '#8b7bf2' : '#f2536b'), borderRadius: 5, maxBarThickness: 20 }] },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+        scales:{ x:{ticks:{color:'#8790b8', font:{...chartFont,size:9}}, grid:{display:false}}, y:{ticks:{color:'#8790b8', font:chartFont}, grid:{color:gridColor}} } }
+    });
+  }
+
+  // daily per-pair comparison (cumulative line per pair across days of month)
+  destroyChart('dailyCompare');
+  const pairsWithTrades = state.pairs.filter(p => trades.some(t => t.pair === p));
+  showEmptyNotice('dailyCompareChart', pairsWithTrades.length > 0);
+  if(pairsWithTrades.length){
+    const days = new Date(state.year, state.month, 0).getDate();
+    const labels = Array.from({length:days}, (_,i) => i+1);
+    const datasets = pairsWithTrades.map(p => {
+      let running = 0;
+      const data = labels.map(day => {
+        const dayTrades = trades.filter(t => t.pair === p && parseInt(t.date.slice(8,10),10) === day);
+        running += dayTrades.reduce((s,t)=>s+t.amount,0);
+        return +running.toFixed(2);
+      });
+      return { label: p, data, borderColor: pairColor(p), backgroundColor: pairColor(p), tension:.25, pointRadius:1.5, fill:false };
+    });
+    charts.dailyCompare = new Chart(document.getElementById('dailyCompareChart'), {
+      type: 'line',
+      data: { labels, datasets },
+      options: { responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{ position:'bottom', labels:{color:'#8790b8', font:chartFont, boxWidth:10} } },
+        scales:{ x:{ticks:{color:'#8790b8', font:chartFont}, grid:{color:gridColor}}, y:{ticks:{color:'#8790b8', font:chartFont}, grid:{color:gridColor}} } }
+    });
+  }
+}
+
+/* ---------------- breakdown tables ---------------- */
+function renderBreakdownTables(){
+  const trades = monthTrades();
+  const byPair = {}; state.pairs.forEach(p => byPair[p] = {count:0, wins:0, losses:0, net:0});
+  trades.forEach(t => {
+    if(!byPair[t.pair]) byPair[t.pair] = {count:0, wins:0, losses:0, net:0};
+    byPair[t.pair].count++;
+    if(t.amount>0) byPair[t.pair].wins++;
+    if(t.amount<0) byPair[t.pair].losses++;
+    byPair[t.pair].net += t.amount;
+  });
+  const pairBody = document.querySelector('#pairBreakdownTable tbody');
+  const pairEntries = Object.entries(byPair).filter(([,v]) => v.count > 0);
+  pairBody.innerHTML = pairEntries.length ? pairEntries.map(([p,v]) => {
+    const wr = (v.wins+v.losses) ? Math.round((v.wins/(v.wins+v.losses))*100) : 0;
+    return `<tr><td class="pair-tag" style="color:${pairColor(p)}">${p}</td><td>${v.count}</td><td>${wr}%</td>
+      <td class="${v.net>0?'pos':(v.net<0?'neg':'')}">${(v.net>=0?'+':'')+v.net.toFixed(2)}$</td></tr>`;
+  }).join('') : '<tr><td colspan="4" style="color:var(--text-faint); text-align:center; padding:16px;">لا توجد بيانات</td></tr>';
+
+  const byWd = Array(7).fill(0).map(() => ({count:0, wins:0, losses:0, net:0}));
+  trades.forEach(t => {
+    const wd = new Date(t.date+'T00:00:00').getDay();
+    byWd[wd].count++;
+    if(t.amount>0) byWd[wd].wins++;
+    if(t.amount<0) byWd[wd].losses++;
+    byWd[wd].net += t.amount;
+  });
+  const wdBody = document.querySelector('#weekdayBreakdownTable tbody');
+  const wdRows = WEEKDAYS_AR.map((name,i) => {
+    const v = byWd[i];
+    if(v.count === 0) return '';
+    const wr = (v.wins+v.losses) ? Math.round((v.wins/(v.wins+v.losses))*100) : 0;
+    return `<tr><td>${name}</td><td>${v.count}</td><td>${wr}%</td>
+      <td class="${v.net>0?'pos':(v.net<0?'neg':'')}">${(v.net>=0?'+':'')+v.net.toFixed(2)}$</td></tr>`;
+  }).join('');
+  wdBody.innerHTML = wdRows || '<tr><td colspan="4" style="color:var(--text-faint); text-align:center; padding:16px;">لا توجد بيانات</td></tr>';
+}
+
+/* ---------------- ads ---------------- */
+function renderAdSlot(slot, boxId, wrapEl){
+  const box = document.getElementById(boxId);
+  if(!slot.enabled){ if(wrapEl) wrapEl.classList.remove('show'); box.innerHTML=''; return; }
+  if(wrapEl) wrapEl.classList.add('show');
+  let inner = '';
+  if(slot.type === 'image' && slot.imgUrl){
+    inner = `<img src="${slot.imgUrl}" alt="إعلان">`;
+    inner = slot.linkUrl ? `<a href="${slot.linkUrl}" target="_blank" rel="noopener">${inner}</a>` : inner;
+  } else {
+    inner = `<div class="html-slot">${slot.html || ''}</div>`;
+    inner = slot.linkUrl ? `<a href="${slot.linkUrl}" target="_blank" rel="noopener" style="color:inherit; text-decoration:none;">${inner}</a>` : inner;
+  }
+  box.innerHTML = `<span class="ad-tag">إعلان</span>${inner}`;
+}
+function renderAds(){
+  renderAdSlot(state.ads.top, 'topAdBox', document.getElementById('topAdWrap'));
+  renderAdSlot(state.ads.left, 'leftAdBox', document.getElementById('leftRail'));
+  renderAdSlot(state.ads.right, 'rightAdBox', document.getElementById('rightRail'));
+}
+
+/* ---------------- master render ---------------- */
+function renderAll(){
+  renderHeader();
+  renderPairs();
+  renderPairSelect();
+  renderTradesTable();
+  renderStats();
+  renderCompare();
+  renderCharts();
+  renderBreakdownTables();
+  renderAds();
+}
+
+document.getElementById('addPairBtn').onclick = () => {
+  const input = document.getElementById('pairInput');
+  addPair(input.value); input.value = ''; input.focus();
+};
+document.getElementById('pairInput').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('addPairBtn').click(); });
+
+document.getElementById('addTradeBtn').onclick = () => {
+  const pair = document.getElementById('tradePair').value;
+  const date = document.getElementById('tradeDate').value;
+  const time = document.getElementById('tradeTime').value;
+  const amount = parseFloat(document.getElementById('tradeAmount').value);
+  addTrade(pair, date, time, amount);
+  document.getElementById('tradeAmount').value = '';
+};
+
+document.getElementById('prevM').onclick = () => changeMonth(-1);
+document.getElementById('nextM').onclick = () => changeMonth(1);
+document.getElementById('tradeDate').value = now.toISOString().slice(0,10);
+
+/* ---------------- admin panel wiring ---------------- */
+const lockOverlay = document.getElementById('lockOverlay');
+const adminOverlay = document.getElementById('adminOverlay');
+
+document.getElementById('adminGear').onclick = () => {
+  if(unlocked){ openAdminPanel(); } else { lockOverlay.classList.add('show'); document.getElementById('lockPass').value=''; document.getElementById('lockErr').style.display='none'; document.getElementById('lockPass').focus(); }
+};
+document.getElementById('lockSubmit').onclick = tryUnlock;
+document.getElementById('lockPass').addEventListener('keydown', e => { if(e.key==='Enter') tryUnlock(); });
+function tryUnlock(){
+  const val = document.getElementById('lockPass').value;
+  if(val === state.ads.password){
+    unlocked = true; lockOverlay.classList.remove('show'); openAdminPanel();
+  } else {
+    document.getElementById('lockErr').style.display = 'block';
+  }
+}
+lockOverlay.addEventListener('click', e => { if(e.target === lockOverlay) lockOverlay.classList.remove('show'); });
+adminOverlay.addEventListener('click', e => { if(e.target === adminOverlay) adminOverlay.classList.remove('show'); });
+document.getElementById('closeAdmin').onclick = () => adminOverlay.classList.remove('show');
+
+const SLOT_META = { top:'البانر العلوي', left:'البانر الجانبي الأيسر', right:'البانر الجانبي الأيمن' };
+function openAdminPanel(){
+  const wrap = document.getElementById('slotEditors');
+  wrap.innerHTML = Object.keys(SLOT_META).map(key => {
+    const s = state.ads[key];
+    return `
+    <div class="ad-slot-editor" data-slot="${key}">
+      <h3>${SLOT_META[key]}
+        <label class="toggle"><input type="checkbox" class="s-enabled" ${s.enabled?'checked':''}> تفعيل</label>
+      </h3>
+      <div class="af">
+        <label>نوع المحتوى</label>
+        <select class="s-type">
+          <option value="html" ${s.type==='html'?'selected':''}>نص / كود HTML</option>
+          <option value="image" ${s.type==='image'?'selected':''}>صورة</option>
+        </select>
+        <label>رابط الصورة (إن اخترت صورة)</label>
+        <input class="s-img" type="text" value="${s.imgUrl||''}" placeholder="https://...">
+        <label>نص أو كود HTML (إن اخترت نص)</label>
+        <textarea class="s-html" placeholder="اكتب نص الإعلان هنا">${s.html||''}</textarea>
+        <label>رابط عند الضغط (اختياري)</label>
+        <input class="s-link" type="text" value="${s.linkUrl||''}" placeholder="https://...">
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('newPass').value = '';
+  document.getElementById('savedFlash').style.display = 'none';
+  adminOverlay.classList.add('show');
+}
+
+document.getElementById('saveAdsBtn').onclick = () => {
+  document.querySelectorAll('.ad-slot-editor[data-slot]').forEach(el => {
+    const key = el.dataset.slot;
+    state.ads[key] = {
+      enabled: el.querySelector('.s-enabled').checked,
+      type: el.querySelector('.s-type').value,
+      imgUrl: el.querySelector('.s-img').value.trim(),
+      linkUrl: el.querySelector('.s-link').value.trim(),
+      html: el.querySelector('.s-html').value
+    };
+  });
+  const newPass = document.getElementById('newPass').value.trim();
+  if(newPass) state.ads.password = newPass;
+  save();
+  renderAds();
+  const flash = document.getElementById('savedFlash');
+  flash.style.display = 'block';
+  setTimeout(() => flash.style.display = 'none', 2000);
+};
+
+renderAll();
+</script>
+</body>
+</html>
